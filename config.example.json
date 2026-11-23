@@ -29,7 +29,7 @@
       "activity": "com.mobile.myeye.activity.welcome.view.WelcomeActivity"
     },
     "dvr": {
-      "host": "192.168.1.230",
+      "host": "192.168.1.100",
       "rtsp_port": 554,
       "user": "admin",
       "password": "",

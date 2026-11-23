@@ -7,6 +7,8 @@ pantalla completa con **WebView Kiosk**.
 Sin frameworks, sin build y **sin dependencias de pip**: el backend es Python stdlib, el
 frontend es HTML/CSS/JS plano, y las cámaras salen del RTSP del DVR con `ffmpeg`.
 
+Repositorio: <https://github.com/marcosmera/termux_dashboard>
+
 ## Qué hace
 
 - **Panel Reloj**: hora gigante, fecha es-AR, batería, temperatura, uptime, RAM, disco y
@@ -69,7 +71,7 @@ pkg install python ffmpeg termux-api termux-services mosquitto qjs
 ## Instalación
 
 ```bash
-git clone <URL-del-repo> ~/dashboard
+git clone https://github.com/marcosmera/termux_dashboard.git ~/dashboard
 cd ~/dashboard
 
 # 1. Configuracion (credenciales del DVR)
