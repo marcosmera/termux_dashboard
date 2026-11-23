@@ -1,0 +1,40 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# BLU (2026-11-08): wake-lock + sshd + runsvdir (koh-serve + dashboard).
+# Instrumentado: todo queda en ~/logs/boot.log con timestamp UTC.
+# Termux:Boot no siempre hereda el entorno: sin HOME el log se pierde en /logs.
+export HOME="${HOME:-/data/data/com.termux/files/home}"
+export PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+export PATH="$PREFIX/bin:$PATH"
+LOG="$HOME/logs/boot.log"
+mkdir -p "$HOME/logs"
+log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*" >> "$LOG"; }
+UP=$(cat /proc/uptime 2>/dev/null | cut -d. -f1); log "boot: start-services arranca (uptime=${UP:-n/a}s)"
+
+termux-wake-lock && log "boot: wake-lock ok" || log "boot: wake-lock FALLO rc=$?"
+
+pgrep -f "$PREFIX/bin/sshd" >/dev/null 2>&1 && log "boot: sshd ya corria" || { $PREFIX/bin/sshd && log "boot: sshd levantado" || log "boot: sshd FALLO"; }
+
+# termux-api puede tardar en despertar en el boot; se prueba y se registra.
+# Si com.termux.api queda en stopped-state no contesta NUNCA y cada llamada
+# deja un libexec/termux-api colgado (ver MEMORY 2026-11-22). Arrancar su
+# activity lo revive: por eso se intenta antes del primer test.
+timeout 20 am start -a android.intent.action.MAIN \
+  -c android.intent.category.LAUNCHER \
+  -n com.termux.api/.activities.TermuxAPILauncherActivity >/dev/null 2>&1 \
+  && log "boot: com.termux.api despertado" || log "boot: no se pudo despertar com.termux.api"
+
+for i in 1 2 3 4 5 6; do
+  if timeout 8 termux-battery-status >/dev/null 2>&1; then log "boot: termux-api responde (intento $i)"; break; fi
+  sleep 5
+  [ "$i" = 6 ] && log "boot: termux-api NO responde tras 30s (revisar stopped-state)"
+done
+
+if ! pgrep -f "bin/runsvdir" >/dev/null 2>&1; then
+  export SVDIR=$PREFIX/var/service
+  export LOGDIR=$PREFIX/var/log
+  (service-daemon start >/dev/null 2>&1 &)
+  log "boot: runsvdir lanzado"
+else
+  log "boot: runsvdir ya corria"
+fi
+log "boot: start-services fin"

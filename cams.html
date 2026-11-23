@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cámaras · DVR</title>
+<style>
+  :root{
+    --bg:#04070c; --card:#0b111b; --line:#1d2836; --fg:#e8f0ff; --dim:#7d8ba3;
+    --ok:#41d18a; --bad:#f2564d; --accent:#5aa9ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:var(--bg); color:var(--fg); height:100vh; overflow:hidden;
+    display:flex; flex-direction:column;
+    font-family:"DejaVu Sans Mono",ui-monospace,monospace}
+
+  header{flex:none; display:flex; align-items:center; gap:10px;
+    padding:10px 14px; border-bottom:1px solid var(--line)}
+  header h1{font-size:clamp(13px,3.2vw,17px); letter-spacing:.14em;
+    text-transform:uppercase; font-weight:700}
+  header .sub{color:var(--dim); font-size:clamp(9px,2.1vw,11px); letter-spacing:.08em}
+  header .sp{flex:1}
+  button{font:inherit; color:var(--fg); background:#12203a;
+    border:1px solid var(--accent); border-radius:99px; cursor:pointer;
+    padding:8px 14px; font-size:clamp(11px,2.6vw,14px); font-weight:700}
+  button:active{background:#1b2c4a}
+  button.ghost{border-color:var(--line); background:var(--card); color:var(--dim)}
+
+  main{flex:1; min-height:0; padding:clamp(6px,1.6vw,14px); overflow:auto;
+    display:grid; gap:clamp(6px,1.3vw,14px);
+    grid-template-columns:repeat(var(--cols,2),minmax(0,var(--tile,1fr)));
+    align-content:center; justify-content:center}
+  .tile{position:relative; background:var(--card); border:1px solid var(--line);
+    border-radius:12px; overflow:hidden; aspect-ratio:4/3; min-height:0}
+  .tile img{width:100%; height:100%; object-fit:cover; display:block;
+    background:repeating-linear-gradient(45deg,#0a1019 0 8px,#0c131e 8px 16px)}
+  .tile .lbl{position:absolute; left:0; right:0; bottom:0; display:flex;
+    align-items:center; gap:7px; padding:6px 9px;
+    background:linear-gradient(transparent,#000000cc); font-size:clamp(10px,2.4vw,12px)}
+  .tile .dot{width:8px; height:8px; border-radius:50%; background:var(--bad);
+    box-shadow:0 0 9px currentColor; flex:none}
+  .tile.live .dot{background:var(--ok)}
+  .tile .tag{margin-left:auto; color:var(--dim); font-size:.85em}
+  .tile .hint{color:var(--dim); opacity:.7; font-size:.9em}
+  .tile .nosig{position:absolute; inset:0; display:none; align-items:center;
+    justify-content:center; text-align:center; padding:12px;
+    color:var(--dim); font-size:clamp(10px,2.4vw,13px); letter-spacing:.1em}
+  .tile.dead .nosig{display:flex}
+  .tile.dead img{opacity:.15}
+
+  /* Modo foco: tap en una cámara = esa sola, maximizada.
+     El tamaño lo sigue resolviendo layout(1), no CSS nuevo: menos superficie
+     para romper la geometría que ya está verificada. */
+  .tile{cursor:zoom-in; -webkit-tap-highlight-color:transparent}
+  .tile:focus-visible{outline:2px solid var(--accent); outline-offset:-2px}
+  body.focus .tile{display:none}
+  body.focus .tile.focused{display:block; cursor:zoom-out}
+  body.focus footer{display:none}
+
+  footer{flex:none; padding:8px 14px 10px; color:#4c5a70;
+    font-size:clamp(8px,2vw,11px); letter-spacing:.08em;
+    display:flex; gap:12px; flex-wrap:wrap}
+  #err{padding:18px; color:var(--bad); font-size:13px}
+</style>
+</head>
+<body>
+  <header>
+    <h1>📹 Cámaras</h1>
+    <span class="sub" id="sub">conectando…</span>
+    <span class="sp"></span>
+    <button id="all" class="ghost" hidden>↩ Todas</button>
+    <button id="back" class="ghost">↩ Panel</button>
+  </header>
+
+  <main id="grid"></main>
+
+  <footer>
+    <span id="src">DVR —</span>
+    <span>1 fps · substream 352×288</span>
+    <span id="upd">—</span>
+  </footer>
+
+<script>
+const REFRESH = 1000;          // ms entre frames por cámara
+const DEAD_AFTER = 4000;       // sin imagen nueva en 4 s = sin señal
+const $ = id => document.getElementById(id);
+let timer = null;
+
+function tile(ch){
+  const d = document.createElement("div");
+  d.className = "tile";
+  d.dataset.ch = ch;
+  d.dataset.ts = "0";
+  d.tabIndex = 0;                       // foco por teclado en la compu
+  d.setAttribute("role", "button");
+  d.setAttribute("aria-label", "cámara " + ch + ", tocar para maximizar");
+  d.innerHTML =
+    '<img alt="cámara ' + ch + '">' +
+    '<div class="nosig">SIN SEÑAL</div>' +
+    '<div class="lbl"><span class="dot"></span>cámara ' + ch + ' <span class="hint">\u229e</span>' +
+    '<span class="tag"></span></div>';
+  return d;
+}
+
+const allTiles = () => Array.from(document.querySelectorAll(".tile"));
+const isFocus = () => document.body.classList.contains("focus");
+let DVR = "?";
+
+// Tap en una cámara: se queda ella sola, maximizada. El tamaño lo resuelve
+// layout(1), el mismo cálculo ya verificado para N tiles -> un solo camino.
+function focusTile(t){
+  if (!t || isFocus()) return;
+  allTiles().forEach(x => x.classList.toggle("focused", x === t));
+  document.body.classList.add("focus");
+  $("all").hidden = false;
+  $("sub").textContent = "cámara " + t.dataset.ch + " · tap para volver";
+  layout(1);
+  refresh(t);
+}
+
+function unfocus(){
+  if (!isFocus()) return;
+  document.body.classList.remove("focus");
+  $("all").hidden = true;
+  allTiles().forEach(x => x.classList.remove("focused"));
+  const n = allTiles().length;
+  $("sub").textContent = n + " canal" + (n === 1 ? "" : "es") + " · " + DVR;
+  layout(n);
+  tick();
+}
+
+// Elige cuántas columnas y qué tamaño de tile, para que las N cámaras entren
+// enteras sin recortar ni scroll. Prefiere grillas sin huecos (8 = 2x4 o 4x2,
+// nunca 3x3 con un casillero vacío) y, entre esas, el tile más grande.
+// Un solo tile se limita por el alto disponible (no se estira fuera de pantalla).
+function layout(n){
+  if (!n) return;
+  const main = $("grid");
+  const st = getComputedStyle(main);
+  const gap = parseFloat(st.rowGap) || 6;
+  const px = k => parseFloat(st[k]) || 0;
+  const W = main.clientWidth - px("paddingLeft") - px("paddingRight");
+  const H = main.clientHeight - px("paddingTop") - px("paddingBottom");
+
+  const fit = cols => {
+    const rows = Math.ceil(n / cols);
+    const tw = Math.min((W - gap * (cols - 1)) / cols,
+                        (H - gap * (rows - 1)) * 4 / (3 * rows));
+    if (!(tw > 0)) return null;
+    return {cols, rows, tw, area: tw * tw * 3 / 4, hole: cols * rows - n};
+  };
+
+  let best = null;
+  for (let cols = 1; cols <= n; cols++){
+    const c = fit(cols);
+    if (!c) continue;
+    if (!best){ best = c; continue; }
+    const [bh, ch] = [best.hole > 0, c.hole > 0];
+    if (ch !== bh) { if (bh) best = c; continue; }   // primero sin huecos
+    if (c.area > best.area + 1) best = c;
+  }
+  if (!best){                                   // pantalla muy chica: que scrollee
+    best = {cols: Math.ceil(Math.sqrt(n)), tw: null};
+  }
+  main.style.setProperty("--cols", String(best.cols));
+  main.style.setProperty("--tile", best.tw ? Math.floor(best.tw) + "px" : "1fr");
+}
+
+function refresh(t){
+  const ch = t.dataset.ch;
+  const img = t.querySelector("img");
+  const probe = new Image();               // sólo cambiamos el src si el frame cargó
+  probe.onload = () => {
+    img.src = probe.src;
+    t.dataset.ts = String(Date.now());
+    t.classList.add("live");
+    t.classList.remove("dead");
+  };
+  probe.onerror = () => { t.classList.remove("live"); };
+  probe.src = "/api/cam/" + ch + ".jpg?t=" + Date.now();
+}
+
+function sweep(){
+  const now = Date.now();
+  allTiles().forEach(t => {
+    // Las cámaras ocultas por el modo foco no se evalúan: no se refrescan, así
+    // que marcarlas "sin señal" sería mentira. Conservan su último estado.
+    if (isFocus() && !t.classList.contains("focused")) return;
+    const age = now - Number(t.dataset.ts || 0);
+    t.classList.toggle("dead", age > DEAD_AFTER);
+    t.classList.toggle("live", age <= DEAD_AFTER);
+    t.querySelector(".tag").textContent = t.dataset.ts === "0"
+      ? "—" : (Math.round(age / 1000) + "s");
+  });
+  $("upd").textContent = "última " + new Date().toLocaleTimeString("es-AR", {hour12:false});
+}
+
+function tick(){
+  if (document.hidden) return;             // kiosco en segundo plano: no gastar
+  // En foco se pide sólo la cámara elegida: las otras no se refrescan.
+  const list = isFocus()
+    ? allTiles().filter(t => t.classList.contains("focused"))
+    : allTiles();
+  list.forEach(refresh);
+  sweep();
+}
+
+async function boot(){
+  try {
+    const st = await (await fetch("/api/cam/state", {cache: "no-store"})).json();
+    if (!st.ok){
+      $("sub").textContent = st.error || "cámaras deshabilitadas";
+      const p = document.createElement("div");
+      p.id = "err";
+      p.textContent = st.error || "cámaras deshabilitadas en config.json";
+      $("grid").appendChild(p);
+      return;
+    }
+    const cams = st.cams || [];
+    DVR = st.dvr || "?";
+    $("sub").textContent = cams.length + " canal" + (cams.length === 1 ? "" : "es") +
+      " · " + DVR;
+    $("src").textContent = "DVR " + (st.dvr || "?") + " · stream " + (st.stream || "sub");
+    const grid = $("grid");
+    grid.innerHTML = "";
+    cams.forEach(c => grid.appendChild(tile(c.channel)));
+    layout(cams.length);
+    tick();
+    timer = setInterval(tick, REFRESH);
+  } catch (e){
+    $("sub").textContent = "sin conexión con el panel";
+  }
+}
+
+let relayout = null;
+addEventListener("resize", () => {
+  clearTimeout(relayout);
+  relayout = setTimeout(() => layout(isFocus() ? 1 : allTiles().length), 150);
+});
+
+// Un tap (o Enter/Espacio en la compu) sobre una cámara la maximiza; otro tap
+// sobre ella, el botón "Todas", Esc o el ↩ Panel vuelven a la grilla.
+$("grid").addEventListener("click", e => {
+  const t = e.target.closest(".tile");
+  if (!t) return;
+  isFocus() ? unfocus() : focusTile(t);
+});
+$("grid").addEventListener("keydown", e => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const t = e.target.closest(".tile");
+  if (!t) return;
+  e.preventDefault();
+  isFocus() ? unfocus() : focusTile(t);
+});
+$("all").addEventListener("click", unfocus);
+document.addEventListener("keydown", e => { if (e.key === "Escape") unfocus(); });
+
+$("back").addEventListener("click", () => {
+  // Si estamos maximizados, el primer ↩ vuelve a la grilla; el segundo cierra.
+  if (isFocus()){ unfocus(); return; }
+  // embebido dentro del panel: que cierre el padre (no navega el kiosco)
+  if (window.parent && window.parent !== window){
+    window.parent.postMessage({cam: "close"}, "*");
+  } else {
+    location.href = "/";
+  }
+});
+
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+addEventListener("pagehide", () => timer && clearInterval(timer));
+boot();
+</script>
+</body>
+</html>

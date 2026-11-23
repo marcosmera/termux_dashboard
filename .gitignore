@@ -1,0 +1,23 @@
+# --- Configuracion local (contiene credenciales del DVR) ---
+config.json
+config.json.bak.*
+
+# --- Estado en tiempo de ejecucion ---
+state/
+weather.json
+logs/
+*.log
+
+# --- Scratch de pruebas (solo se versionan los tests) ---
+t/*
+!t/test_alerts.py
+!t/test_cams.py
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.python-version
+
+# --- Editores / sistema ---
+.DS_Store
+*.swp

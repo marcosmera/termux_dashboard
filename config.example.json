@@ -1,0 +1,45 @@
+{
+  "location": {
+    "name": "Mi ciudad",
+    "lat": -34.6037,
+    "lon": -58.3816,
+    "province": "Buenos Aires"
+  },
+  "schedule": {
+    "screen_on": "06:30",
+    "screen_off": "22:00"
+  },
+  "alerts": {
+    "cold_c": 10.0,
+    "heat_c": 30.0,
+    "rain_prob": 60,
+    "rain_mm": 1.0,
+    "storm_prob": 40,
+    "heat_extreme_c": 35.0,
+    "storm_mm": 20,
+    "storm_gust_kmh": 70,
+    "storm_cape": 2000
+  },
+  "rotate_secs": 20,
+  "refresh_secs": 600,
+  "camera": {
+    "enabled": true,
+    "app": {
+      "package": "com.mobile.myeye",
+      "activity": "com.mobile.myeye.activity.welcome.view.WelcomeActivity"
+    },
+    "dvr": {
+      "host": "192.168.1.230",
+      "rtsp_port": 554,
+      "user": "admin",
+      "password": "",
+      "channels": [1, 2, 3, 4, 5, 6, 7, 8],
+      "stream": "sub"
+    },
+    "preview": {
+      "fps": 1,
+      "width": 352,
+      "quality": 7
+    }
+  }
+}
