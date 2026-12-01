@@ -21,3 +21,6 @@ __pycache__/
 # --- Editores / sistema ---
 .DS_Store
 *.swp
+
+# backups de la simplificacion 2026-12-01
+*.pre-simplify
