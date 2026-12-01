@@ -1,6 +1,0 @@
-#!/data/data/com.termux/files/usr/bin/sh
-exec 2>&1
-cd "$HOME/dashboard" || exit 1
-# screenclock.sh escribe su propio log (~/logs/screenclock.log) via say();
-# el stdout va a /dev/null para no duplicar, los errores a su propio archivo.
-exec ./screenclock.sh >/dev/null 2>>"$HOME/logs/screenclock.err"

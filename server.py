@@ -236,11 +236,7 @@ def stats():
         "cpu_count": os.cpu_count(),
         "load": list(os.getloadavg()) if hasattr(os, "getloadavg") else None,
         "device": {"model": "BLU G60", "android": 9, "host": socket.gethostname()},
-        "ui": {
-            "rotate_secs": weather_config().get("rotate_secs", 20),
-            "screen_on": weather_config().get("schedule", {}).get("screen_on", "06:30"),
-            "screen_off": weather_config().get("schedule", {}).get("screen_off", "22:00"),
-        },
+        "ui": {"rotate_secs": weather_config().get("rotate_secs", 20)},
     }
 
 

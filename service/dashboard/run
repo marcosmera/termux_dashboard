@@ -1,5 +1,0 @@
-#!/data/data/com.termux/files/usr/bin/sh
-export TZ=ART3
-exec 2>&1
-cd "$HOME/dashboard" || exit 1
-exec python3 server.py >> "$HOME/logs/dashboard.log" 2>&1

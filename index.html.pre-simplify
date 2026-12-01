@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BLU G60 · reloj y clima</title>
+<style>
+  :root{
+    --bg:#070a10; --card:#0e1420; --line:#1d2836;
+    --fg:#e8f0ff; --dim:#7d8ba3; --ok:#41d18a; --warn:#f2b53b; --bad:#f2564d;
+    --accent:#5aa9ff; --rojo:#e0352b; --naranja:#f07c1e; --amarillo:#e8c220;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:radial-gradient(120% 90% at 50% -10%, #12203a 0%, var(--bg) 55%);
+    color:var(--fg); font-family:"DejaVu Sans Mono",ui-monospace,monospace;
+    overflow:hidden; display:flex; flex-direction:column; height:100vh;
+    transition:background .6s linear;
+  }
+  /* ---- apagon nocturno: negro de verdad, cero pixeles encendidos ---- */
+  body.night{background:#000}
+  body.night > *{visibility:hidden}
+
+  /* ---- barra de alerta ---- */
+  #alertbar{
+    display:none; align-items:center; gap:10px; padding:8px 14px;
+    font-size:clamp(11px,2.8vw,15px); font-weight:700; letter-spacing:.02em;
+    color:#12060a; flex:none; line-height:1.25;
+  }
+  #alertbar.on{display:flex}
+  #alertbar .ai{font-size:1.35em; line-height:1}
+  #alertbar .ad{font-weight:400; opacity:.82; font-size:.9em}
+  body.alert-rojo #alertbar{background:var(--rojo); color:#fff; animation:pulse 2.4s ease-in-out infinite}
+  body.alert-naranja #alertbar{background:var(--naranja); color:#1a0d00}
+  body.alert-amarillo #alertbar{background:var(--amarillo); color:#1a1600}
+  body.alert-info #alertbar{background:var(--accent); color:#03101f}
+  @keyframes pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
+
+  main{position:relative; flex:1; min-height:0}
+  .view{
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:clamp(8px,2vh,22px);
+    padding:clamp(8px,2.6vw,26px); opacity:0; transform:scale(.985);
+    transition:opacity .55s ease, transform .55s ease; pointer-events:none;
+  }
+  .view.show{opacity:1; transform:scale(1)}
+
+  /* ---- reloj ---- */
+  #clock{font-size:clamp(58px,22vw,180px); line-height:.9; letter-spacing:-.03em;
+    font-weight:700; font-variant-numeric:tabular-nums;
+    text-shadow:0 0 42px rgba(90,169,255,.28)}
+  #clock .sec{font-size:.4em; color:var(--accent); vertical-align:super; letter-spacing:0}
+  #dateline{color:var(--dim); font-size:clamp(12px,3.2vw,21px);
+    text-transform:uppercase; letter-spacing:.18em; text-align:center}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(128px,1fr));
+    gap:clamp(6px,1.5vw,13px); width:min(760px,100%)}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:clamp(8px,1.7vw,14px); min-width:0}
+  .k{color:var(--dim); font-size:clamp(9px,1.9vw,11px); letter-spacing:.14em;
+    text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .v{font-size:clamp(16px,4.2vw,26px); font-weight:700; margin-top:4px;
+    font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .v small{font-size:.55em; color:var(--dim); font-weight:400}
+  .bar{height:6px; border-radius:99px; background:#18202e; overflow:hidden; margin-top:8px}
+  .bar > i{display:block; height:100%; width:0; border-radius:99px;
+    background:var(--ok); transition:width .6s ease,background .6s ease}
+  .svc{display:flex; align-items:center; gap:7px; font-size:clamp(10px,2.3vw,13px);
+    margin-top:4px; color:var(--dim)}
+  .dot{width:8px; height:8px; border-radius:50%; background:var(--bad);
+    box-shadow:0 0 9px currentColor; flex:none}
+  .dot.on{background:var(--ok)}
+
+  /* ---- clima ---- */
+  .whead{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; justify-content:center}
+  .wplace{font-size:clamp(11px,2.6vw,15px); color:var(--dim);
+    letter-spacing:.16em; text-transform:uppercase}
+  .wbig{display:flex; align-items:center; gap:clamp(10px,3vw,22px)}
+  .wtemp{font-size:clamp(64px,20vw,150px); line-height:.85; font-weight:700;
+    font-variant-numeric:tabular-nums; letter-spacing:-.04em}
+  .wicon{font-size:clamp(46px,14vw,96px); line-height:1}
+  .wdesc{font-size:clamp(15px,4vw,26px); font-weight:700; margin-top:2px; text-align:center}
+  .wsub{color:var(--dim); font-size:clamp(10px,2.4vw,13px); letter-spacing:.1em}
+  .wrow{display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:clamp(6px,1.4vw,12px); width:min(680px,100%)}
+  .wrow .card{text-align:center}
+  .wrow .k{letter-spacing:.1em}
+  .hours{display:flex; gap:clamp(4px,1.2vw,10px); width:min(680px,100%);
+    overflow:hidden; justify-content:center}
+  .hour{background:var(--card); border:1px solid var(--line); border-radius:11px;
+    padding:6px 2px; flex:1 1 0; min-width:0; text-align:center}
+  .hour .h{color:var(--dim); font-size:clamp(8px,1.9vw,11px)}
+  .hour .t{font-size:clamp(13px,3.4vw,19px); font-weight:700;
+    font-variant-numeric:tabular-nums; margin-top:2px}
+  .hour .p{font-size:clamp(8px,1.8vw,10px); color:var(--accent); margin-top:1px}
+  #alerts{width:min(680px,100%); display:flex; flex-direction:column; gap:6px}
+  .alert{display:flex; gap:9px; align-items:flex-start; border-radius:11px;
+    padding:7px 11px; font-size:clamp(10px,2.4vw,14px); line-height:1.3;
+    background:#121a27; border-left:5px solid var(--line)}
+  .alert.rojo{border-left-color:var(--rojo)}
+  .alert.naranja{border-left-color:var(--naranja)}
+  .alert.amarillo{border-left-color:var(--amarillo)}
+  .alert.info{border-left-color:var(--accent)}
+  .alert b{font-weight:700}
+  .alert span{color:var(--dim)}
+  .wsrc{color:#4c5a70; font-size:clamp(8px,1.9vw,10px); letter-spacing:.08em;
+    text-align:center; width:min(680px,100%)}
+
+  #pagebar{flex:none; display:flex; align-items:center; justify-content:center;
+    gap:8px; padding:0 0 10px; color:#4c5a70; font-size:clamp(9px,1.9vw,11px);
+    letter-spacing:.1em}
+  .pip{width:7px; height:7px; border-radius:50%; background:#243043; transition:background .4s}
+  .pip.on{background:var(--accent); box-shadow:0 0 8px var(--accent)}
+  #stamp{margin-radius:0; margin-left:6px}
+
+  /* ---- cámaras: botón fijo + overlay embebido ---- */
+  #cambtn{
+    position:fixed; right:12px; bottom:30px; z-index:60;
+    display:flex; align-items:center; gap:7px; padding:9px 15px;
+    border-radius:99px; background:#12203a; color:var(--fg);
+    border:1px solid var(--accent); font:inherit; font-weight:700;
+    font-size:clamp(11px,2.6vw,14px); letter-spacing:.05em; cursor:pointer;
+    box-shadow:0 0 18px rgba(90,169,255,.28); pointer-events:auto;
+  }
+  #cambtn:active{background:#1b2c4a; transform:scale(.97)}
+  #camoverlay{position:fixed; inset:0; z-index:80; display:none; background:#04070c}
+  #camoverlay.on{display:block}
+  #camoverlay iframe{width:100%; height:100%; border:0; display:block; background:#04070c}
+  #camclose{
+    position:fixed; top:10px; right:10px; z-index:81; width:46px; height:46px;
+    border-radius:50%; border:1px solid var(--line); background:#0e1420e6;
+    color:var(--fg); font-size:20px; line-height:1; cursor:pointer; pointer-events:auto;
+  }
+</style>
+</head>
+<body>
+  <div id="alertbar"><span class="ai">⚠</span><span class="at"></span><span class="ad"></span></div>
+
+  <main>
+    <!-- ===================== PANEL RELOJ ===================== -->
+    <section class="view show" id="panel-clock">
+      <div id="clock">--:--<span class="sec">--</span></div>
+      <div id="dateline">cargando</div>
+      <div class="grid">
+        <div class="card"><div class="k">Batería</div>
+          <div class="v" id="bat">--<small>%</small></div>
+          <div class="bar"><i id="batbar"></i></div></div>
+        <div class="card"><div class="k">Temp. equipo</div>
+          <div class="v" id="temp">--<small>°C</small></div>
+          <div class="k" id="charge" style="margin-top:5px">--</div></div>
+        <div class="card"><div class="k">Encendido</div>
+          <div class="v" id="uptime">--</div>
+          <div class="k" id="host" style="margin-top:5px">--</div></div>
+        <div class="card"><div class="k">Memoria</div>
+          <div class="v" id="mem">--</div>
+          <div class="bar"><i id="membar"></i></div></div>
+        <div class="card"><div class="k">Disco /data</div>
+          <div class="v" id="disk">--</div>
+          <div class="bar"><i id="diskbar"></i></div></div>
+        <div class="card"><div class="k">Servicios</div><div id="svcs"></div></div>
+      </div>
+    </section>
+
+    <!-- ===================== PANEL CLIMA ===================== -->
+    <section class="view" id="panel-weather">
+      <div class="whead"><span class="wplace" id="wplace">San Nicolás</span></div>
+      <div class="wbig">
+        <div class="wtemp" id="wtemp">--</div>
+        <div class="wicon" id="wicon">·</div>
+      </div>
+      <div class="wdesc" id="wdesc">cargando</div>
+      <div class="wsub" id="wsub">—</div>
+      <div class="wrow">
+        <div class="card"><div class="k">Mín / Máx</div>
+          <div class="v" id="wminmax">--</div></div>
+        <div class="card"><div class="k">Sensación</div>
+          <div class="v" id="wfeels">--</div></div>
+        <div class="card"><div class="k">Lluvia</div>
+          <div class="v" id="wrain">--</div></div>
+        <div class="card"><div class="k">Viento</div>
+          <div class="v" id="wwind">--</div></div>
+      </div>
+      <div id="alerts"></div>
+      <div class="hours" id="whours"></div>
+      <div class="wsrc" id="wsrc">—</div>
+    </section>
+  </main>
+
+  <div id="pagebar">
+    <span class="pip on" id="pip0"></span><span class="pip" id="pip1"></span>
+    <span id="stamp">conectando…</span>
+  </div>
+
+  <!-- botón fijo: abre la vista de cámaras embebida (sin salir del kiosco) -->
+  <button id="cambtn" title="Ver las cámaras">📹 Cámaras</button>
+  <div id="camoverlay">
+    <iframe id="camframe" src="about:blank" title="cámaras"></iframe>
+    <button id="camclose" title="Volver al panel">✕</button>
+  </div>
+
+<script>
+const DAYS = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+const MONTHS = ["enero","febrero","marzo","abril","mayo","junio","julio",
+                "agosto","septiembre","octubre","noviembre","diciembre"];
+// familia WMO -> icono (mismo criterio que weather.py)
+const FAM = {clear:"☀", cloud:"☁", rain:"🌧", drizzle:"🌦", showers:"🌦",
+             storm:"⛈", snow:"❄", fog:"🌫"};
+const CODEFAM = {0:"clear",1:"clear",2:"cloud",3:"cloud",45:"fog",48:"fog",
+  51:"drizzle",53:"drizzle",55:"drizzle",56:"drizzle",57:"drizzle",
+  61:"rain",63:"rain",65:"rain",66:"rain",67:"rain",
+  71:"snow",73:"snow",75:"snow",77:"snow",80:"showers",81:"showers",
+  82:"showers",85:"snow",86:"snow",95:"storm",96:"storm",99:"storm"};
+
+const pad = n => String(n).padStart(2, "0");
+const $ = id => document.getElementById(id);
+
+let UI = {rotate_secs: 20, screen_on: "06:30", screen_off: "22:00"};
+let viewIdx = 0, night = null, lastStats = null, lastWeather = null;
+
+/* ---------------- horario nocturno ---------------- */
+function minutesOf(hhmm){
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ""));
+  return m ? (+m[1] * 60 + +m[2]) : null;
+}
+function inNight(){
+  const on = minutesOf(UI.screen_on), off = minutesOf(UI.screen_off);
+  if (on == null || off == null) return false;
+  const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+  // si el apagado cruza medianoche (22:00 -> 06:30) la ventana es un OR
+  return off > on ? (m >= off || m < on) : (m >= off && m < on);
+}
+function applyNight(){
+  const want = inNight();
+  if (want === night) return;
+  night = want;
+  document.body.classList.toggle("night", want);
+  if (!want){ renderWeather(lastWeather); renderStats(lastStats); show(viewIdx); }
+}
+
+/* ---------------- rotacion de paneles ---------------- */
+const VIEWS = ["panel-clock", "panel-weather"];
+function show(i){
+  if (night) return;
+  viewIdx = i;
+  VIEWS.forEach((id, k) => {
+    $(id).classList.toggle("show", k === i);
+    $("pip" + k).classList.toggle("on", k === i);
+  });
+}
+function rotate(){ show((viewIdx + 1) % VIEWS.length); }
+
+function tick(){
+  const d = new Date();
+  $("clock").innerHTML = pad(d.getHours()) + ":" + pad(d.getMinutes()) +
+    '<span class="sec">' + pad(d.getSeconds()) + "</span>";
+  $("dateline").textContent = DAYS[d.getDay()] + " " + d.getDate() + " de " +
+    MONTHS[d.getMonth()] + " de " + d.getFullYear();
+  applyNight();
+}
+
+/* ---------------- helpers ---------------- */
+function humanBytes(b){
+  if (!b) return "0";
+  const u = ["B","K","M","G","T"]; let i = 0, n = b;
+  while (n >= 1024 && i < u.length - 1){ n /= 1024; i++; }
+  return (n >= 10 ? Math.round(n) : n.toFixed(1)) + u[i];
+}
+function dur(s){
+  if (s == null) return "--";
+  s = Math.floor(s);
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600);
+  const m = Math.floor(s % 3600 / 60);
+  if (d) return d + "d " + h + "h";
+  if (h) return h + "h " + pad(m) + "m";
+  return m + "m";
+}
+function setBar(el, pct, color){
+  el.style.width = Math.min(100, Math.max(0, pct)) + "%";
+  el.style.background = color || (pct > 88 ? "var(--bad)"
+    : pct > 70 ? "var(--warn)" : "var(--ok)");
+}
+
+/* ---------------- panel reloj: estado del telefono ---------------- */
+function renderStats(s){
+  if (!s || night) return;
+  lastStats = s;
+  const b = s.battery || {};
+  $("bat").innerHTML = (b.level != null ? b.level : "--") + "<small>%</small>";
+  setBar($("batbar"), b.level || 0,
+    (b.plugged && b.plugged !== "UNPLUGGED") ? "var(--accent)" : null);
+  $("temp").innerHTML = (b.temp != null ? b.temp.toFixed(1) : "--") + "<small>°C</small>";
+  $("charge").textContent = b.plugged === "PLUGGED_AC" ? "enchufado AC"
+    : (b.plugged || "").toLowerCase().replace("plugged_", "") || "sin datos";
+  $("uptime").textContent = dur(s.uptime);
+  $("host").textContent = (s.ip || "?") + " · " + ((s.device || {}).host || "");
+  const mp = s.mem && s.mem.total ? s.mem.used / s.mem.total * 100 : 0;
+  $("mem").innerHTML = humanBytes((s.mem || {}).used) + "<small> / " +
+    humanBytes((s.mem || {}).total) + "</small>";
+  setBar($("membar"), mp);
+  const dp = s.disk && s.disk.total ? s.disk.used / s.disk.total * 100 : 0;
+  $("disk").innerHTML = humanBytes((s.disk || {}).used) + "<small> / " +
+    humanBytes((s.disk || {}).total) + "</small>";
+  setBar($("diskbar"), dp);
+  $("svcs").innerHTML = Object.entries(s.services || {})
+    .map(([k, v]) => '<div class="svc"><span class="dot ' + (v ? "on" : "") +
+         '"></span>' + k + "</div>").join("");
+  if (s.ui){
+    UI.rotate_secs = s.ui.rotate_secs || UI.rotate_secs;
+    UI.screen_on = s.ui.screen_on || UI.screen_on;
+    UI.screen_off = s.ui.screen_off || UI.screen_off;
+  }
+}
+
+/* ---------------- panel clima ---------------- */
+function renderWeather(d){
+  if (night || !d) return;
+  lastWeather = d;
+  $("stamp").textContent = "datos " +
+    new Date().toLocaleTimeString("es-AR", {hour12: false}) +
+    " · rota " + UI.rotate_secs + "s";
+  if (!d.ok){
+    $("wdesc").textContent = "clima no disponible";
+    $("wsub").textContent = d.error || "sin datos";
+    return;
+  }
+  const c = d.current || {}, t = d.today || {};
+  $("wplace").textContent = (d.location || {}).name || "—";
+  $("wtemp").textContent = (c.temp != null ? Math.round(c.temp) : "--") + "°";
+  const fam = CODEFAM[c.code] || "cloud";
+  $("wicon").textContent = (fam === "clear" && c.is_day === 0) ? "🌙" : (FAM[fam] || "·");
+  $("wdesc").textContent = c.desc || "—";
+  $("wsub").textContent = "hoy " + (t.date || "") + " · sol " +
+    (t.sunrise || "--") + "–" + (t.sunset || "--");
+  $("wminmax").innerHTML = Math.round(t.min) + "°<small> / " + Math.round(t.max) + "°</small>";
+  $("wfeels").textContent = (c.feels != null ? Math.round(c.feels) : "--") + "°";
+  $("wrain").innerHTML = (t.rain_prob != null ? t.rain_prob : "--") +
+    "<small>%</small>";
+  $("wwind").innerHTML = (c.wind != null ? Math.round(c.wind) : "--") +
+    "<small> km/h</small>";
+
+  const alerts = d.alerts || [];
+  $("alerts").innerHTML = alerts.map(a =>
+    '<div class="alert ' + a.level + '"><span>' + (a.icon || "•") + "</span>" +
+    "<div><b>" + a.title + "</b> <span>" + (a.detail || "") + "</span></div></div>"
+  ).join("");
+
+  // barra superior con la alerta mas severa (alerts ya viene ordenado)
+  const bar = $("alertbar");
+  document.body.className = document.body.className
+    .replace(/alert-\w+/g, "").trim();
+  if (alerts.length){
+    const a = alerts[0];
+    document.body.classList.add("alert-" + a.level);
+    bar.classList.add("on");
+    bar.querySelector(".ai").textContent = a.icon || "⚠";
+    bar.querySelector(".at").textContent = a.title;
+    bar.querySelector(".ad").textContent = a.detail || "";
+  } else {
+    bar.classList.remove("on");
+  }
+
+  $("whours").innerHTML = (d.hours || []).slice(0, 6).map(h =>
+    '<div class="hour"><div class="h">' + h.t + "</div>" +
+    '<div class="t">' + (h.temp != null ? Math.round(h.temp) : "--") + "°</div>" +
+    '<div class="p">' + (h.prob != null ? h.prob : 0) + "%</div></div>").join("");
+
+  const upd = String(d.updated || "").replace("T", " ").slice(0, 16);
+  $("wsrc").textContent = d.ok === false
+    ? "clima no disponible (" + (d.error || "sin datos") + ")"
+    : "Open-Meteo · actualizado " + (upd || "—");
+}
+
+/* ---------------- polling ---------------- */
+async function pollStats(){
+  try {
+    const r = await fetch("/api/stats", {cache: "no-store"});
+    renderStats(await r.json());
+  } catch (e) { /* kiosco suspendido: reintenta al volver */ }
+}
+async function pollWeather(){
+  try {
+    const r = await fetch("/api/weather", {cache: "no-store"});
+    renderWeather(await r.json());
+  } catch (e) { /* idem */ }
+}
+
+/* ---------------- cámaras: vista embebida (sin salir del kiosco) ---------------- */
+function openCams(){
+  $("camframe").src = "/cams?t=" + Date.now();
+  $("camoverlay").classList.add("on");
+}
+function closeCams(){
+  $("camoverlay").classList.remove("on");
+  $("camframe").src = "about:blank";     // corta el polling de frames
+}
+$("cambtn").addEventListener("click", openCams);
+$("camclose").addEventListener("click", closeCams);
+// el botón "↩ Panel" de cams.html pide el cierre por postMessage
+addEventListener("message", e => {
+  if (e.data && e.data.cam === "close") closeCams();
+});
+
+tick();
+setInterval(tick, 1000);
+// rotacion auto-programada: respeta UI.rotate_secs aunque cambie en caliente
+(function scheduleRotate(){
+  setTimeout(() => { rotate(); scheduleRotate(); },
+             Math.max(5, UI.rotate_secs || 20) * 1000);
+})();
+setInterval(pollStats, 5000);
+setInterval(pollWeather, 60000);
+pollStats();
+pollWeather();
+show(0);
+</script>
+
+</body>
+</html>

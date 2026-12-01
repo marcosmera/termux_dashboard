@@ -18,10 +18,6 @@
     overflow:hidden; display:flex; flex-direction:column; height:100vh;
     transition:background .6s linear;
   }
-  /* ---- apagon nocturno: negro de verdad, cero pixeles encendidos ---- */
-  body.night{background:#000}
-  body.night > *{visibility:hidden}
-
   /* ---- barra de alerta ---- */
   #alertbar{
     display:none; align-items:center; gap:10px; padding:8px 14px;
@@ -214,33 +210,12 @@ const CODEFAM = {0:"clear",1:"clear",2:"cloud",3:"cloud",45:"fog",48:"fog",
 const pad = n => String(n).padStart(2, "0");
 const $ = id => document.getElementById(id);
 
-let UI = {rotate_secs: 20, screen_on: "06:30", screen_off: "22:00"};
-let viewIdx = 0, night = null, lastStats = null, lastWeather = null;
-
-/* ---------------- horario nocturno ---------------- */
-function minutesOf(hhmm){
-  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ""));
-  return m ? (+m[1] * 60 + +m[2]) : null;
-}
-function inNight(){
-  const on = minutesOf(UI.screen_on), off = minutesOf(UI.screen_off);
-  if (on == null || off == null) return false;
-  const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
-  // si el apagado cruza medianoche (22:00 -> 06:30) la ventana es un OR
-  return off > on ? (m >= off || m < on) : (m >= off && m < on);
-}
-function applyNight(){
-  const want = inNight();
-  if (want === night) return;
-  night = want;
-  document.body.classList.toggle("night", want);
-  if (!want){ renderWeather(lastWeather); renderStats(lastStats); show(viewIdx); }
-}
+let UI = {rotate_secs: 20};
+let viewIdx = 0, lastStats = null, lastWeather = null;
 
 /* ---------------- rotacion de paneles ---------------- */
 const VIEWS = ["panel-clock", "panel-weather"];
 function show(i){
-  if (night) return;
   viewIdx = i;
   VIEWS.forEach((id, k) => {
     $(id).classList.toggle("show", k === i);
@@ -255,7 +230,6 @@ function tick(){
     '<span class="sec">' + pad(d.getSeconds()) + "</span>";
   $("dateline").textContent = DAYS[d.getDay()] + " " + d.getDate() + " de " +
     MONTHS[d.getMonth()] + " de " + d.getFullYear();
-  applyNight();
 }
 
 /* ---------------- helpers ---------------- */
@@ -282,7 +256,7 @@ function setBar(el, pct, color){
 
 /* ---------------- panel reloj: estado del telefono ---------------- */
 function renderStats(s){
-  if (!s || night) return;
+  if (!s) return;
   lastStats = s;
   const b = s.battery || {};
   $("bat").innerHTML = (b.level != null ? b.level : "--") + "<small>%</small>";
@@ -306,14 +280,12 @@ function renderStats(s){
          '"></span>' + k + "</div>").join("");
   if (s.ui){
     UI.rotate_secs = s.ui.rotate_secs || UI.rotate_secs;
-    UI.screen_on = s.ui.screen_on || UI.screen_on;
-    UI.screen_off = s.ui.screen_off || UI.screen_off;
   }
 }
 
 /* ---------------- panel clima ---------------- */
 function renderWeather(d){
-  if (night || !d) return;
+  if (!d) return;
   lastWeather = d;
   $("stamp").textContent = "datos " +
     new Date().toLocaleTimeString("es-AR", {hour12: false}) +
