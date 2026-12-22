@@ -193,7 +193,7 @@ function sweep(){
     t.querySelector(".tag").textContent = t.dataset.ts === "0"
       ? "—" : (Math.round(age / 1000) + "s");
   });
-  $("upd").textContent = "última " + new Date().toLocaleTimeString("es-AR", {hour12:false});
+  $("upd").textContent = "última " + new Date().toLocaleTimeString(undefined, {hour12:false});
 }
 
 function tick(){

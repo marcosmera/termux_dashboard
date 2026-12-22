@@ -1,9 +1,19 @@
 {
   "location": {
     "name": "Mi ciudad",
-    "lat": -34.6037,
-    "lon": -58.3816,
-    "province": "Buenos Aires"
+    "lat": 0.0,
+    "lon": 0.0,
+    "province": "",
+    "timezone": "auto"
+  },
+  "device": {
+    "model": "",
+    "android": ""
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8099,
+    "disk_path": ""
   },
   "schedule": {
     "screen_on": "06:30",
@@ -23,17 +33,13 @@
   "rotate_secs": 20,
   "refresh_secs": 600,
   "camera": {
-    "enabled": true,
-    "app": {
-      "package": "com.mobile.myeye",
-      "activity": "com.mobile.myeye.activity.welcome.view.WelcomeActivity"
-    },
+    "enabled": false,
     "dvr": {
-      "host": "192.168.1.100",
+      "host": "",
       "rtsp_port": 554,
-      "user": "admin",
+      "user": "",
       "password": "",
-      "channels": [1, 2, 3, 4, 5, 6, 7, 8],
+      "channels": [1],
       "stream": "sub"
     },
     "preview": {

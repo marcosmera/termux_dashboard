@@ -12,6 +12,8 @@ logs/
 t/*
 !t/test_alerts.py
 !t/test_cams.py
+!t/test_device.py
+!t/test_server.py
 
 # --- Python ---
 __pycache__/

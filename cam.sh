@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 # cam.sh - captura JPEG del DVR (una sola conexion RTSP).
 #
 # Uso:  ./cam.sh <canal> [segundos]

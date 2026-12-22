@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Panel de estado del BLU G60 para el WebView Kiosk.
-Sirve en 127.0.0.1:8099 y expone /api/stats con datos vivos del telefono.
+"""Panel de estado Android/Termux para WebView Kiosk.
+Sirve en localhost y expone /api/stats con datos vivos del dispositivo.
 Solo stdlib: no hay pip ni deps que se rompan en el proximo update.
 """
 import json
@@ -15,9 +15,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import weather as wx
 import cams
+import device
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PORT = 8099
+DEFAULT_PORT = 8099
+
 _cache = {"ts": 0.0, "battery": None, "retry_at": 0.0}
 BAT_OK_TTL = 10       # segundos de cache cuando hay lectura buena
 BAT_FAIL_TTL = 60     # si termux-api no responde, no reintentar antes de esto
@@ -156,14 +158,17 @@ def meminfo():
     return {"total": total, "avail": avail, "used": max(total - avail, 0)}
 
 
-def disk():
+def disk(path=None):
+    """Reporta el almacenamiento de Termux (o la ruta elegida en config)."""
+    path = path or os.environ.get("HOME") or "."
     try:
-        s = os.statvfs("/data")
+        s = os.statvfs(path)
         total = s.f_blocks * s.f_frsize
         free = s.f_bavail * s.f_frsize
-        return {"total": total, "free": free, "used": total - free}
-    except Exception:
-        return {"total": 0, "free": 0, "used": 0}
+        return {"total": total, "free": free, "used": total - free,
+                "path": path}
+    except OSError:
+        return {"total": 0, "free": 0, "used": 0, "path": path}
 
 
 def procs():
@@ -208,9 +213,11 @@ def lan_ip():
 
 
 def stats():
+    cfg = weather_config()
+    server = cfg.get("server") or {}
     bat = battery() or {}
     mem = meminfo()
-    d = disk()
+    d = disk(server.get("disk_path"))
     p = procs()
     up = uptime_secs()
     return {
@@ -235,8 +242,9 @@ def stats():
         "ip": lan_ip(),
         "cpu_count": os.cpu_count(),
         "load": list(os.getloadavg()) if hasattr(os, "getloadavg") else None,
-        "device": {"model": "BLU G60", "android": 9, "host": socket.gethostname()},
-        "ui": {"rotate_secs": weather_config().get("rotate_secs", 20)},
+        "device": device.device_info(cfg),
+        "ui": {"rotate_secs": cfg.get("rotate_secs", 20)},
+        "disk_path": d.get("path"),
     }
 
 
@@ -317,10 +325,14 @@ def main():
               % (len(_cams.cams), [c.channel for c in _cams.cams]), flush=True)
     else:
         print("[cams] deshabilitadas (falta config.json -> camera)", flush=True)
-    srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    cfg = weather_config()
+    server = cfg.get("server") or {}
+    host = os.environ.get("DASHBOARD_HOST", server.get("host", "127.0.0.1"))
+    port = int(os.environ.get("DASHBOARD_PORT", server.get("port", DEFAULT_PORT)))
+    srv = ThreadingHTTPServer((host, port), Handler)
     srv.daemon_threads = True
     threading.Thread(target=weather_loop, name="clima", daemon=True).start()
-    print(f"dashboard en http://127.0.0.1:{PORT}", flush=True)
+    print(f"dashboard en http://{host}:{port}", flush=True)
     srv.serve_forever()
 
 

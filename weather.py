@@ -17,7 +17,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(HERE, "config.json")
 OUT_PATH = os.path.join(HERE, "weather.json")
-UA = "blu-g60-dashboard/1.0 (termux)"
+UA = "termux-android-dashboard/1.0"
 
 # WMO -> (texto, familia). Las familias son las que disparan alertas.
 WMO = {
@@ -75,7 +75,7 @@ def open_meteo(loc):
                    "weather_code,wind_gusts_10m,cape"),
         "daily": ("weather_code,temperature_2m_max,temperature_2m_min,"
                   "precipitation_probability_max,precipitation_sum,sunrise,sunset"),
-        "timezone": "America/Argentina/Buenos_Aires",
+        "timezone": loc.get("timezone", "auto"),
         "forecast_days": 3,
     }
     url = "https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode(q)

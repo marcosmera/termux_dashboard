@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>BLU G60 · reloj y clima</title>
+<title>Android Dashboard · reloj y clima</title>
 <style>
   :root{
     --bg:#070a10; --card:#0e1420; --line:#1d2836;
@@ -150,7 +150,7 @@
         <div class="card"><div class="k">Memoria</div>
           <div class="v" id="mem">--</div>
           <div class="bar"><i id="membar"></i></div></div>
-        <div class="card"><div class="k">Disco /data</div>
+        <div class="card"><div class="k" id="disklabel">Almacenamiento</div>
           <div class="v" id="disk">--</div>
           <div class="bar"><i id="diskbar"></i></div></div>
         <div class="card"><div class="k">Servicios</div><div id="svcs"></div></div>
@@ -159,7 +159,7 @@
 
     <!-- ===================== PANEL CLIMA ===================== -->
     <section class="view" id="panel-weather">
-      <div class="whead"><span class="wplace" id="wplace">San Nicolás</span></div>
+      <div class="whead"><span class="wplace" id="wplace">Mi ciudad</span></div>
       <div class="wbig">
         <div class="wtemp" id="wtemp">--</div>
         <div class="wicon" id="wicon">·</div>
@@ -266,12 +266,14 @@ function renderStats(s){
   $("charge").textContent = b.plugged === "PLUGGED_AC" ? "enchufado AC"
     : (b.plugged || "").toLowerCase().replace("plugged_", "") || "sin datos";
   $("uptime").textContent = dur(s.uptime);
-  $("host").textContent = (s.ip || "?") + " · " + ((s.device || {}).host || "");
+  $("host").textContent = ((s.device || {}).model || "Android") + " · " +
+    (s.ip || "?") + " · " + ((s.device || {}).host || "");
   const mp = s.mem && s.mem.total ? s.mem.used / s.mem.total * 100 : 0;
   $("mem").innerHTML = humanBytes((s.mem || {}).used) + "<small> / " +
     humanBytes((s.mem || {}).total) + "</small>";
   setBar($("membar"), mp);
   const dp = s.disk && s.disk.total ? s.disk.used / s.disk.total * 100 : 0;
+  $("disklabel").textContent = "Almacenamiento " + ((s.disk || {}).path || "");
   $("disk").innerHTML = humanBytes((s.disk || {}).used) + "<small> / " +
     humanBytes((s.disk || {}).total) + "</small>";
   setBar($("diskbar"), dp);
@@ -288,7 +290,7 @@ function renderWeather(d){
   if (!d) return;
   lastWeather = d;
   $("stamp").textContent = "datos " +
-    new Date().toLocaleTimeString("es-AR", {hour12: false}) +
+    new Date().toLocaleTimeString(undefined, {hour12: false}) +
     " · rota " + UI.rotate_secs + "s";
   if (!d.ok){
     $("wdesc").textContent = "clima no disponible";
